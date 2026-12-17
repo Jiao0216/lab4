@@ -67,25 +67,61 @@ Use LoRA/PEFT rather than full-model fine-tuning. Keep the dataset and training 
 
 ## Evaluation Report
 
-After training and evaluation, record your results here:
+Measured with `make train` followed by `make evaluate` on the six examples in
+`data/test.json`, using the starter model `sshleifer/tiny-gpt2`.
 
 ```text
 Base Model
-Accuracy: XX%
+Accuracy: 0%
 
 Fine-Tuned Model
-Accuracy: XX%
+Accuracy: 0%
 ```
 
-Answer briefly:
+Training ran 3 steps over 6 examples for 1 epoch. LoRA on the fused `c_attn`
+projection left 128 of 102,842 parameters trainable (0.12%), and the training
+loss stayed flat at about 10.81 (10.8124, 10.8134, 10.8134).
 
 1. Did fine-tuning improve the results?
+
+No. Both models scored 0/6, and the fine-tuned model returned exactly the same
+six predictions as the base model, so the adapter changed nothing measurable.
+The predictions were words such as "stairs" and "factors" rather than any of
+the six category names, so the model never produced a valid label at all.
+
 2. Which examples were difficult?
+
+All six were, because none produced a label from the allowed set. The only
+visible pattern is that the two examples mentioning a user or a database were
+answered "factors" while the other four were answered "stairs", which tracks
+surface wording rather than meaning. Per-class difficulty cannot be ranked from
+a run where every class scores zero.
+
 3. What effect did the training data have?
+
+Very little. Six examples with one example per class give no repeated signal
+for any label, and one epoch over a batch size of 2 is only three optimizer
+steps. The near-constant loss shows the 128 trainable parameters barely moved,
+which matches the unchanged predictions.
+
 4. What would you change in the dataset?
+
+Add many more examples per label, with varied phrasing for the same category,
+so each class is seen repeatedly. Keep the classes balanced, hold out a
+separate validation split instead of testing on six examples, and add the
+confusable cases on purpose, such as a timeout that is a configuration problem
+versus a networking problem. Scoring would also be fairer if generation were
+constrained to the six label strings.
+
 5. What are the limitations of this experiment?
 
-The goal is to understand the ModelOps workflow, not to achieve a particular accuracy target.
+`sshleifer/tiny-gpt2` is a tiny test checkpoint (about 2.5 MB) that was never
+trained to follow instructions or to classify, so it cannot do this task
+whatever the adapter learns; the model, not the pipeline, is the limiting
+factor. The run is also a single seed with no variance analysis, a 6/6
+train-test split, one epoch, and greedy decoding, and accuracy is judged by an
+exact match on the first generated word. The result shows that the ModelOps
+workflow runs end to end, not that LoRA is ineffective.
 
 ## Copilot Policy
 
